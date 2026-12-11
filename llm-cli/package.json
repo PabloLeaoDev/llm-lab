@@ -1,0 +1,21 @@
+{
+  "name": "llm-cli",
+  "version": "1.0.0",
+  "description": "",
+  "main": "cli.ts",
+  "scripts": {
+    "dev": "tsx src/cli.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}
