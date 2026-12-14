@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readLines } from "../core/http";
 import type {
   LLMProvider,
@@ -6,6 +7,31 @@ import type {
   StreamChunk,
   Usage,
 } from "../core/types";
+import { toWireTools } from "../core/wire";
+import type { Message, ToolCall } from "../core/types";
+
+const safeParse = (s: string) => {
+  try {
+    return JSON.parse(s);
+  } catch {
+    return {};
+  }
+};
+
+const toWire = (m: Message) => {
+  if (m.role === "tool")
+    return { role: "tool", tool_name: m.name, content: m.content };
+  if (m.role === "assistant" && m.toolCalls?.length) {
+    return {
+      role: "assistant",
+      content: m.content,
+      tool_calls: m.toolCalls.map((c) => ({
+        function: { name: c.name, arguments: safeParse(c.rawArguments) },
+      })),
+    };
+  }
+  return { role: m.role, content: m.content };
+};
 
 export class OllamaProvider implements LLMProvider {
   readonly name = "ollama";
@@ -17,7 +43,8 @@ export class OllamaProvider implements LLMProvider {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         model: req.model,
-        messages: req.messages,
+        messages: req.messages.map(toWire),
+        tools: toWireTools(req.tools),
         stream,
         format: req.jsonSchema,
         options: { temperature: req.temperature, num_predict: req.maxTokens },
@@ -35,7 +62,12 @@ export class OllamaProvider implements LLMProvider {
 
   async generate(req: LLMRequest): Promise<LLMResponse> {
     const d: any = await (await this.post(req, false)).json();
-    return { content: d.message.content, model: d.model, usage: this.usage(d) };
+    return {
+      content: d.message.content ?? "",
+      model: d.model,
+      usage: this.usage(d),
+      toolCalls: this.parseToolCalls(d.message.tool_calls),
+    };
   }
 
   async *stream(req: LLMRequest): AsyncGenerator<StreamChunk> {
@@ -48,5 +80,13 @@ export class OllamaProvider implements LLMProvider {
         usage: d.done ? this.usage(d) : undefined,
       };
     }
+  }
+
+  parseToolCalls(raw: any[] | undefined): ToolCall[] {
+    return (raw ?? []).map((c) => ({
+      id: randomUUID(),
+      name: c.function.name,
+      rawArguments: JSON.stringify(c.function.arguments ?? {}),
+    }));
   }
 }

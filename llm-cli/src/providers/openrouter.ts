@@ -6,6 +6,25 @@ import type {
   StreamChunk,
   Usage,
 } from "../core/types";
+import { toWireTools } from "../core/wire";
+import type { Message, ToolCall } from "../core/types";
+
+const toWire = (m: Message) => {
+  if (m.role === "tool")
+    return { role: "tool", tool_call_id: m.toolCallId, content: m.content };
+  if (m.role === "assistant" && m.toolCalls?.length) {
+    return {
+      role: "assistant",
+      content: m.content || null,
+      tool_calls: m.toolCalls.map((c) => ({
+        id: c.id,
+        type: "function",
+        function: { name: c.name, arguments: c.rawArguments },
+      })),
+    };
+  }
+  return { role: m.role, content: m.content };
+};
 
 export class OpenRouterProvider implements LLMProvider {
   readonly name = "openrouter";
@@ -23,7 +42,8 @@ export class OpenRouterProvider implements LLMProvider {
       },
       body: JSON.stringify({
         model: req.model, // ex.: "openai/gpt-4o-mini"
-        messages: req.messages,
+        messages: req.messages.map(toWire),
+        tools: toWireTools(req.tools),
         temperature: req.temperature,
         max_tokens: req.maxTokens,
         stream,
@@ -54,10 +74,12 @@ export class OpenRouterProvider implements LLMProvider {
 
   async generate(req: LLMRequest): Promise<LLMResponse> {
     const d: any = await (await this.post(req, false)).json();
+    const msg = d.choices[0].message;
     return {
-      content: d.choices[0].message.content,
+      content: msg.content ?? "",
       model: d.model,
       usage: this.usage(d.usage),
+      toolCalls: this.parseToolCalls(msg.tool_calls),
     };
   }
 
@@ -73,5 +95,13 @@ export class OpenRouterProvider implements LLMProvider {
         usage: d.usage ? this.usage(d.usage) : undefined,
       };
     }
+  }
+
+  parseToolCalls(raw: any[] | undefined): ToolCall[] {
+    return (raw ?? []).map((c) => ({
+      id: c.id,
+      name: c.function.name,
+      rawArguments: c.function.arguments || "{}",
+    }));
   }
 }
