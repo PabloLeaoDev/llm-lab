@@ -37,6 +37,7 @@ describe("OllamaProvider", () => {
     expect(res).toEqual({
       content: "Olá!",
       model: "llama3.2",
+      toolCalls: [],
       usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
     });
     const [url, init] = fetchMock.mock.calls[0];
