@@ -4,8 +4,11 @@
   "description": "",
   "main": "cli.ts",
   "scripts": {
-    "dev": "tsx src/cli.ts",
-    "test": "vitest"
+    "dev:cli": "tsx src/cli.ts",
+    "dev:agent": "tsx src/agent-cli.ts",
+    "test": "vitest",
+    "dc:rag:up": "docker compose -f ./src/infra/docker-compose.yml up -d",
+    "dc:rag:down": "docker compose -f ./src/infra/docker-compose.yml down"
   },
   "keywords": [],
   "author": "",

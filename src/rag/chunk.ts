@@ -3,6 +3,9 @@ export function chunkText(
   maxChars = 800,
   overlap = 150,
 ): string[] {
+  maxChars = process.env.MAX_CHARS_CHUNK
+    ? Number(process.env.MAX_CHARS_CHUNK)
+    : maxChars;
   const paragraphs = text
     .replace(/\r\n/g, "\n")
     .split(/\n{2,}/)
